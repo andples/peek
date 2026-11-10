@@ -16,6 +16,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/Peek" "$APP/Contents/MacOS/Peek"
 cp -R Resources/. "$APP/Contents/Resources/"
+cp Icon/Assets.car Icon/Peek.icns "$APP/Contents/Resources/"   # from scripts/build-icon.sh
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -27,6 +28,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>Peek</string>
   <key>CFBundleExecutable</key><string>Peek</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>Peek</string>
+  <key>CFBundleIconName</key><string>Peek</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>

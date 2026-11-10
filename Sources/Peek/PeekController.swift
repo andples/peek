@@ -158,6 +158,7 @@ final class PeekController: NSObject, WKScriptMessageHandler, WKNavigationDelega
             "keepScroll": keepScroll,
             "hash": hash ?? NSNull(),
             "editor": editorName,
+            "smooth": config.smoothScroll,
             "path": url.path,
         ]
         js("Peek.render(\(jsonLiteral(text)), \(jsonLiteral(info)))")

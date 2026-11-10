@@ -9,12 +9,16 @@ and expands into a normal window when you want to stay.
   `⌘↩` again goes back to the peek.
 - Follows [utheme](../utheme) live (its client protocol), else GitHub-style light/dark.
 - Reloads when the file is saved, keeping your place.
+- Opens Markdown files by default: it claims `.md` on first launch (once; pick another app in
+  Finder's Get Info and it stays that way). Peek ▸ Make Peek the Default sets it again.
+  Zed still shows the raw text.
 - Links: `#sections` jump, other `.md` files open in Peek, web links open in your browser.
   Images next to the file show up. Raw HTML renders, but scripts in documents never run.
 
 ## Keys
 
-Vim-style, matching the leader keys of the Zed config (space is the leader).
+Vim-style, matching the leader keys of the Zed config (space is the leader). Scrolling glides:
+tap `j`/`k` for a step, hold for a smooth scroll; jumps like `ctrl-d` and `gg` ease into place.
 
 | Key | Does |
 |---|---|
@@ -48,6 +52,7 @@ which is how the look is checked without screen-recording access.
 ```toml
 theme = "utheme"        # or "system"
 editor = "dev.zed.Zed"  # bundle id of the app ⌘E opens
+scroll = "smooth"       # or "instant"
 ```
 
 ## How it's built
@@ -57,9 +62,12 @@ and a normal window (full). The page (`Resources/viewer.*`) renders with markdow
 highlight.js, bundled under `Resources/vendor` so it works offline. `peek://app/…` serves the
 viewer, `peek://local/<path>` serves files next to the document.
 
+The icon is `Icon/Peek.icon` (Icon Composer layers); `scripts/build-icon.sh` compiles it into
+the committed `Icon/Assets.car` and `Icon/Peek.icns`, so building the app doesn't need Xcode.
+
 Design: the Peek design canvas (Claude artifact).
 
 ## Next
 
 - Phase 2: full window with a headings sidebar, back/forward, tabs.
-- Phase 3: Peek as the default `.md` app, `peek --full`, a utheme integration file.
+- Phase 3: `peek --full`, a utheme integration file.

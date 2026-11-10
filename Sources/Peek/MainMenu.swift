@@ -24,6 +24,8 @@ enum MainMenu {
         menu("Peek", [
             item("About Peek", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
             .separator(),
+            item("Make Peek the Default for Markdown", #selector(DefaultApp.makeDefault(_:)), "", target: DefaultApp.shared),
+            .separator(),
             item("Hide Peek", #selector(NSApplication.hide(_:)), "h"),
             item("Quit Peek", #selector(NSApplication.terminate(_:)), "q"),
         ])

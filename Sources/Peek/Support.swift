@@ -124,9 +124,11 @@ final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
 ///   theme = "utheme"   follow utheme live (default)
 ///   theme = "system"   GitHub-style light/dark following macOS
 ///   editor = "dev.zed.Zed"   bundle id of the app Cmd-E opens
+///   scroll = "instant"       jump instead of gliding on vim keys (default "smooth")
 struct Config {
     var theme = "utheme"
     var editor = "dev.zed.Zed"
+    var smoothScroll = true
 
     static func load() -> Config {
         var c = Config()
@@ -142,6 +144,7 @@ struct Config {
             switch parts[0] {
             case "theme": c.theme = value
             case "editor": c.editor = value
+            case "scroll": c.smoothScroll = value != "instant"
             default: break
             }
         }

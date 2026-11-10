@@ -7,6 +7,7 @@
   let recentBox, recentList, keysBox, keysList;
   let scroller, doc, heads, headsList, findBox, findInput, fade, base;
   let mode = 'peek';
+  let smooth = true;
   let headings = [];
 
   // ── Markdown ────────────────────────────────────────────────
@@ -65,6 +66,7 @@
   }
 
   function render(src, info) {
+    glide.stop();
     const keep = info.keepScroll ? scroller.scrollTop : 0;
     base.href = info.base;
     doc.innerHTML = md.render(stripFrontMatter(src.replace(/^﻿/, '')));
@@ -76,6 +78,7 @@
     $('#name').textContent = info.name;
     $('#dir').textContent = info.dir;
     $('#edit-label').textContent = 'Edit in ' + (info.editor || 'Zed');
+    if ('smooth' in info) smooth = info.smooth;
     document.title = info.name;
     buildHeadings();
     if (info.keepScroll) scroller.scrollTop = keep;
@@ -204,11 +207,57 @@
     post({ type: 'rendered' });
   }
 
-  function jump(id, smooth = true) {
+  function jump(id, anim = smooth) {
     const el = document.getElementById(id) || document.getElementsByName(id)[0];
     if (!el) return;
-    scroller.scrollTo({ top: Math.max(0, el.offsetTop - 16), behavior: smooth ? 'smooth' : 'auto' });
+    glide.to(el.offsetTop - 16, anim);
   }
+
+  // ── Scrolling ───────────────────────────────────────────────
+  // Jumps (ctrl-d, gg, headings...) ease to where they're going, and pressing again mid-way
+  // carries on from the target. Tapping j/k moves a step; holding it glides at a steady
+  // speed that eases in and out. `scroll = "instant"` in config.toml turns all of it off.
+  const glide = (() => {
+    const SPEED = 1300;   // px/s while j/k is held
+    const STEP = 72;      // px per tap
+    let pos = 0, target = null, dir = 0, vel = 0, raf = 0, last = 0, holdTimer = 0;
+    const clamp = (y) => Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, y));
+    function frame(t) {
+      const dt = last ? Math.min(40, t - last) : 16;
+      last = t;
+      if (Math.abs(scroller.scrollTop - pos) > 2) pos = scroller.scrollTop; // trackpad moved it
+      vel += (dir * SPEED - vel) * (1 - Math.exp(-dt / (dir ? 90 : 70)));
+      if (target !== null) {
+        target = clamp(target);
+        pos += (target - pos) * (1 - Math.exp(-dt / 65));
+        if (Math.abs(target - pos) < 0.5) { pos = target; target = null; }
+      }
+      pos = clamp(pos + vel * dt / 1000);
+      scroller.scrollTop = pos;
+      if (target !== null || dir || Math.abs(vel) > 3) raf = requestAnimationFrame(frame);
+      else { raf = 0; last = 0; vel = 0; }
+    }
+    function run() {
+      if (raf) return;
+      pos = scroller.scrollTop;
+      raf = requestAnimationFrame(frame);
+    }
+    function to(y, anim = smooth) {
+      if (!anim) { stop(); scroller.scrollTop = clamp(y); return; }
+      target = clamp(y);
+      run();
+    }
+    function by(dy) { to((target ?? scroller.scrollTop) + dy); }
+    function hold(d) {          // j/k pressed: one step now, gliding if still held
+      if (!smooth) { by(d * STEP); return; }
+      clearTimeout(holdTimer);
+      by(d * STEP);
+      holdTimer = setTimeout(() => { target = null; dir = d; run(); }, 160);
+    }
+    function release() { clearTimeout(holdTimer); dir = 0; }
+    function stop() { release(); target = null; vel = 0; if (raf) cancelAnimationFrame(raf); raf = 0; last = 0; }
+    return { to, by, hold, release, stop };
+  })();
 
   function onScroll() {
     const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
@@ -272,7 +321,7 @@
     const m = hits[hitIndex];
     m.classList.add('cur');
     const top = m.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
-    scroller.scrollTo({ top: Math.max(0, top - scroller.clientHeight / 3) });
+    glide.to(top - scroller.clientHeight / 3);
   }
 
   // ── Theme ───────────────────────────────────────────────────
@@ -390,7 +439,7 @@
     }
     if (e.metaKey || e.altKey) return;
     const page = scroller.clientHeight;
-    const by = (dy) => scroller.scrollBy({ top: dy, behavior: 'auto' });
+    const by = glide.by;
 
     if (e.ctrlKey) {
       const k = e.key.toLowerCase();
@@ -420,16 +469,16 @@
       return;
     }
     if (lead === 'g') {
-      if (e.key === 'g') { scroller.scrollTo({ top: 0 }); e.preventDefault(); return; }
+      if (e.key === 'g') { glide.to(0); e.preventDefault(); return; }
     }
 
     switch (e.key) {
       case ' ': setPending(' '); break;
       case 'g': setPending('g'); break;
       case 'Escape': case 'q': closeTopmost(); break;
-      case 'j': case 'ArrowDown': by(64); break;
-      case 'k': case 'ArrowUp': by(-64); break;
-      case 'G': scroller.scrollTo({ top: scroller.scrollHeight }); break;
+      case 'j': case 'ArrowDown': if (!e.repeat) glide.hold(1); break;
+      case 'k': case 'ArrowUp': if (!e.repeat) glide.hold(-1); break;
+      case 'G': glide.to(scroller.scrollHeight); break;
       case 'PageDown': by(page * 0.9); break;
       case 'PageUp': by(-page * 0.9); break;
       case '/': openFind(); break;
@@ -482,6 +531,10 @@
     base = document.querySelector('base');
     scroller.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('keydown', onKey);
+    document.addEventListener('keyup', (e) => {
+      if (['j', 'k', 'J', 'K', 'ArrowDown', 'ArrowUp'].includes(e.key)) glide.release();
+    });
+    window.addEventListener('blur', () => glide.release());
     document.addEventListener('click', onClick);
     findInput.addEventListener('input', () => findNext(false));
     $('#b-heads').addEventListener('click', () => toggleHeadings());

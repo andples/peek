@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        DefaultApp.shared.claimOnFirstLaunch()
         // `swift run Peek [--full] file.md` (development); `open -a Peek file.md` comes in
         // through application(_:open:) instead.
         var full = false
