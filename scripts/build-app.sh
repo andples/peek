@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Builds build/Peek.app, ad-hoc signed.
+#   ./scripts/build-app.sh            release build
+#   CONFIG=debug ./scripts/build-app.sh
+#   ./scripts/build-app.sh --install  also copy to /Applications (or ~/Applications)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+CONFIG=${CONFIG:-release}
+VERSION=$(sed -n 's/.*static let version = "\(.*\)"/\1/p' Sources/Peek/main.swift)
+
+swift build -c "$CONFIG" --product Peek
+BIN=$(swift build -c "$CONFIG" --show-bin-path)
+
+APP=build/Peek.app
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN/Peek" "$APP/Contents/MacOS/Peek"
+cp -R Resources/. "$APP/Contents/Resources/"
+
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>com.andples.peek</string>
+  <key>CFBundleName</key><string>Peek</string>
+  <key>CFBundleDisplayName</key><string>Peek</string>
+  <key>CFBundleExecutable</key><string>Peek</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+  <key>CFBundleVersion</key><string>${VERSION}</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Markdown document</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array><string>net.daringfireball.markdown</string></array>
+    </dict>
+  </array>
+  <key>UTImportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>net.daringfireball.markdown</string>
+      <key>UTTypeDescription</key><string>Markdown document</string>
+      <key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array><string>md</string><string>markdown</string><string>mdown</string><string>mkd</string><string>mkdn</string></array>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>
+PLIST
+
+codesign --force --deep --sign - "$APP"
+echo "built $APP ($VERSION)"
+
+if [[ "${1:-}" == "--install" ]]; then
+  DEST=/Applications
+  [[ -w $DEST ]] || DEST="$HOME/Applications"
+  mkdir -p "$DEST"
+  # quit a running copy so the new one starts fresh
+  osascript -e 'tell application id "com.andples.peek" to quit' >/dev/null 2>&1 || true
+  rm -rf "$DEST/Peek.app"
+  cp -R "$APP" "$DEST/"
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST/Peek.app" || true
+  echo "installed $DEST/Peek.app"
+fi
