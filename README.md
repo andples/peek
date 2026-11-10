@@ -14,16 +14,21 @@ and expands into a normal window when you want to stay.
 
 ## Keys
 
+Vim-style, matching the leader keys of the Zed config (space is the leader).
+
 | Key | Does |
 |---|---|
-| `esc` | close the peek (or the headings list / find box) |
-| `⌘↩` | full window ⇄ peek |
-| `⌘E` | edit in Zed (closes the peek) |
-| `t` | headings list |
-| `/` or `⌘F` | find (Enter / Shift-Enter: next / previous) |
-| `j` `k`, `d` `u`, `space`, `g` `G` | scroll |
+| `esc` `q` | close (or the open list / find box first) |
+| `j` `k`, `ctrl-d` `ctrl-u`, `ctrl-f` `ctrl-b`, `gg` `G` | scroll |
+| `/` | find; Enter, then `n` / `N` for next / previous |
+| `i` or `⌘E` | edit in Zed (closes the peek) |
+| `space o` `space f` | recent files; `1`–`9` opens one |
+| `space e` | headings |
+| `space p` or `⌘↩` | full window ⇄ peek |
+| `space ?` | the keys |
 | `⌘+` `⌘-` `⌘0` | zoom |
-| `⌘W` | close |
+
+Opened without a file (Finder, Spotlight, the Dock), Peek shows the recent files.
 
 ## Use
 

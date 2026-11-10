@@ -111,9 +111,16 @@ final class PeekController: NSObject, WKScriptMessageHandler, WKNavigationDelega
         if full || mode == .full { showFull() } else { showPeek() }
     }
 
+    /// Peek opened with no file (Dock, Finder, Spotlight): show the last file, or the recent list.
     func reopen() {
-        guard fileURL != nil else { openDocument(nil); return }
-        if mode == .full { showFull() } else { showPeek() }
+        if fileURL == nil {
+            js("Peek.home(\(jsonLiteral(recentList())))")
+            showPeek()
+        } else if mode == .full {
+            showFull()
+        } else {
+            showPeek()
+        }
     }
 
     @objc func openDocument(_ sender: Any?) {
@@ -127,7 +134,9 @@ final class PeekController: NSObject, WKScriptMessageHandler, WKNavigationDelega
 
     private func load(_ url: URL, hash: String? = nil) {
         fileURL = url
+        remember(url)
         render(keepScroll: false, hash: hash)
+        js("Peek.recent(\(jsonLiteral(recentList())))")
         watcher = FileWatcher(url: url) { [weak self] in self?.render(keepScroll: true) }
         fullWindow?.title = url.lastPathComponent
         fullWindow?.representedURL = url
@@ -149,8 +158,32 @@ final class PeekController: NSObject, WKScriptMessageHandler, WKNavigationDelega
             "keepScroll": keepScroll,
             "hash": hash ?? NSNull(),
             "editor": editorName,
+            "path": url.path,
         ]
         js("Peek.render(\(jsonLiteral(text)), \(jsonLiteral(info)))")
+    }
+
+    // MARK: Recent files
+
+    private static let recentKey = "recent"
+    private static let recentMax = 30
+
+    private func remember(_ url: URL) {
+        var list = UserDefaults.standard.stringArray(forKey: Self.recentKey) ?? []
+        list.removeAll { $0 == url.path }
+        list.insert(url.path, at: 0)
+        UserDefaults.standard.set(Array(list.prefix(Self.recentMax)), forKey: Self.recentKey)
+    }
+
+    /// Newest first, files that still exist only.
+    private func recentList() -> [[String: String]] {
+        let fm = FileManager.default
+        return (UserDefaults.standard.stringArray(forKey: Self.recentKey) ?? [])
+            .filter { fm.fileExists(atPath: $0) }
+            .map { path in
+                let u = URL(fileURLWithPath: path)
+                return ["path": path, "name": u.lastPathComponent, "dir": tildePath(u.deletingLastPathComponent().path)]
+            }
     }
 
     // MARK: Peek
@@ -365,6 +398,9 @@ final class PeekController: NSObject, WKScriptMessageHandler, WKNavigationDelega
         case "close": closeView(nil)
         case "expand": toggleFull(nil)
         case "edit": editInEditor(nil)
+        case "openPath":
+            if let path = body["path"] as? String { load(URL(fileURLWithPath: path)) }
+        case "openDialog": openDocument(nil)
         case "open":
             if let s = body["url"] as? String, let u = URL(string: s) { follow(u) }
         default: break

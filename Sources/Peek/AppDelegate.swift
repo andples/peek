@@ -21,10 +21,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openedFile = true
             peek.open(file, full: full)
         }
-        // Launched with nothing to show: ask for a file (open events can arrive just after launch).
+        // Launched with nothing to show: the recent files (open events can arrive just after launch).
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
             guard let self, !self.openedFile else { return }
-            self.peek.openDocument(nil)
+            self.peek.reopen()
         }
     }
 

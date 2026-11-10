@@ -4,6 +4,7 @@
   'use strict';
   const post = (m) => window.webkit?.messageHandlers?.peek?.postMessage(m);
   const $ = (s) => document.querySelector(s);
+  let recentBox, recentList, keysBox, keysList;
   let scroller, doc, heads, headsList, findBox, findInput, fade, base;
   let mode = 'peek';
   let headings = [];
@@ -68,6 +69,9 @@
     base.href = info.base;
     doc.innerHTML = md.render(stripFrontMatter(src.replace(/^﻿/, '')));
     hits = []; hitIndex = -1; hitQuery = '';
+    delete document.body.dataset.empty;
+    current = info.path || '';
+    toggleRecent(false);
     taskLists();
     $('#name').textContent = info.name;
     $('#dir').textContent = info.dir;
@@ -100,6 +104,7 @@
   function toggleHeadings(open) {
     const show = open ?? heads.hidden;
     if (show && headings.length < 2) return;
+    if (show) toggleRecent(false);
     heads.hidden = !show;
     $('#b-heads').setAttribute('aria-pressed', String(show));
     if (show) markCurrent();
@@ -110,6 +115,93 @@
     const y = scroller.scrollTop + 24;
     headings.forEach((h, i) => { if (h.offsetTop <= y) cur = i; });
     [...headsList.children].forEach((a, i) => a.classList.toggle('current', i === cur));
+  }
+
+  // ── Recent files ────────────────────────────────────────────
+  // Swift sends the list (newest first) after every open; the file on screen is left out.
+  let recent = [], current = '';
+  const others = () => recent.filter((f) => f.path !== current).slice(0, 9);
+
+  function fileLink(f, i) {
+    const a = document.createElement('a');
+    a.href = '#';
+    a.className = 'file';
+    a.dataset.path = f.path;
+    a.title = f.path;
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = String(i + 1);
+    const what = document.createElement('span');
+    what.className = 'what';
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = f.name;
+    const dr = document.createElement('span');
+    dr.className = 'dr';
+    dr.textContent = f.dir;
+    what.append(nm, dr);
+    a.append(n, what);
+    return a;
+  }
+
+  function setRecent(list) {
+    recent = list || [];
+    const items = others();
+    if (items.length) recentList.replaceChildren(...items.map(fileLink));
+    else {
+      const e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = 'Nothing else yet. Files you open in Peek show up here.';
+      recentList.replaceChildren(e);
+    }
+    if (document.body.dataset.empty !== undefined) home(recent);
+  }
+
+  function toggleRecent(open) {
+    const show = open ?? recentBox.hidden;
+    if (show) toggleHeadings(false);
+    recentBox.hidden = !show;
+    $('#b-recent').setAttribute('aria-pressed', String(show));
+  }
+
+  function openRecent(i) {
+    const list = document.body.dataset.empty !== undefined ? recent : others();
+    if (list[i]) post({ type: 'openPath', path: list[i].path });
+  }
+
+  // No file open (Peek started on its own): the recent files are the page.
+  function home(list) {
+    recent = list || recent;
+    current = '';
+    document.body.dataset.empty = '';
+    $('#name').textContent = 'Peek';
+    $('#dir').textContent = '';
+    document.title = 'Peek';
+    const wrap = document.createElement('div');
+    wrap.className = 'home';
+    const h = document.createElement('h1');
+    h.textContent = recent.length ? 'Recent' : 'Nothing opened yet';
+    wrap.append(h, ...recent.slice(0, 9).map(fileLink));
+    const actions = document.createElement('p');
+    actions.className = 'actions';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'pill';
+    open.id = 'b-open';
+    open.textContent = 'Open a file…';
+    const key = document.createElement('span');
+    key.className = 'key';
+    key.textContent = '⌘O';
+    open.append(key);
+    actions.append(open);
+    wrap.append(actions);
+    doc.replaceChildren(wrap);
+    headings = [];
+    toggleRecent(false);
+    toggleHeadings(false);
+    scroller.scrollTop = 0;
+    onScroll();
+    post({ type: 'rendered' });
   }
 
   function jump(id, smooth = true) {
@@ -235,42 +327,136 @@
   }
 
   // ── Keys ────────────────────────────────────────────────────
+  // ── Keys: vim-style, laid out like the Zed config's (space is the leader) ──
+  // Two-key sequences (`gg`, `space o`) wait up to a second for the second key.
+  const KEYS = [
+    ['esc  q', 'close (or the open list / find)'],
+    ['j  k', 'scroll'],
+    ['ctrl-d  ctrl-u', 'half a page down / up'],
+    ['ctrl-f  ctrl-b', 'a page down / up'],
+    ['gg  G', 'top / bottom'],
+    ['/', 'find; Enter, then n / N for next / previous'],
+    ['i', 'edit in Zed (also ⌘E)'],
+    ['space o  space f', 'recent files; 1–9 opens one'],
+    ['space e', 'headings'],
+    ['space /', 'find'],
+    ['space p', 'full window ⇄ peek (also ⌘↩)'],
+    ['space ?', 'these keys'],
+  ];
+  let pending = '', pendingTimer = 0;
+  const setPending = (k) => {
+    pending = k;
+    clearTimeout(pendingTimer);
+    if (k) pendingTimer = setTimeout(() => { pending = ''; }, 1000);
+  };
+
+  function buildKeyHelp() {
+    keysList.replaceChildren(...KEYS.map(([k, d]) => {
+      const row = document.createElement('div');
+      row.className = 'keyrow';
+      const kk = document.createElement('span');
+      kk.className = 'k';
+      for (const part of k.split('  ')) {
+        const kbd = document.createElement('kbd');
+        kbd.textContent = part;
+        kk.append(kbd);
+      }
+      const dd = document.createElement('span');
+      dd.textContent = d;
+      row.append(kk, dd);
+      return row;
+    }));
+  }
+
+  function toggleKeys(open) {
+    const show = open ?? keysBox.hidden;
+    if (show) { toggleRecent(false); toggleHeadings(false); }
+    keysBox.hidden = !show;
+  }
+
+  function closeTopmost() {
+    if (!keysBox.hidden) toggleKeys(false);
+    else if (!recentBox.hidden) toggleRecent(false);
+    else if (!heads.hidden) toggleHeadings(false);
+    else if (!findBox.hidden) closeFind();
+    else if (mode === 'peek') post({ type: 'close' });
+  }
+
   function onKey(e) {
     if (e.target === findInput) {
       if (e.key === 'Escape') { closeFind(); e.preventDefault(); }
-      else if (e.key === 'Enter') { findNext(e.shiftKey); e.preventDefault(); }
+      else if (e.key === 'Enter') { findNext(e.shiftKey); scroller.focus(); e.preventDefault(); }
       return;
     }
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.altKey) return;
     const page = scroller.clientHeight;
     const by = (dy) => scroller.scrollBy({ top: dy, behavior: 'auto' });
+
+    if (e.ctrlKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'd') by(page / 2);
+      else if (k === 'u') by(-page / 2);
+      else if (k === 'f') by(page * 0.9);
+      else if (k === 'b') by(-page * 0.9);
+      else if (k === 'e') by(32);
+      else if (k === 'y') by(-32);
+      else return;
+      e.preventDefault();
+      return;
+    }
+
+    const lead = pending;
+    setPending('');
+    if (lead === ' ') {
+      switch (e.key) {
+        case 'o': case 'f': toggleRecent(); break;
+        case 'e': toggleHeadings(); break;
+        case '/': openFind(); break;
+        case 'p': post({ type: 'expand' }); break;
+        case '?': toggleKeys(); break;
+        default: return;
+      }
+      e.preventDefault();
+      return;
+    }
+    if (lead === 'g') {
+      if (e.key === 'g') { scroller.scrollTo({ top: 0 }); e.preventDefault(); return; }
+    }
+
     switch (e.key) {
-      case 'Escape':
-        if (!heads.hidden) toggleHeadings(false);
-        else if (!findBox.hidden) closeFind();
-        else if (mode === 'peek') post({ type: 'close' });
-        break;
+      case ' ': setPending(' '); break;
+      case 'g': setPending('g'); break;
+      case 'Escape': case 'q': closeTopmost(); break;
       case 'j': case 'ArrowDown': by(64); break;
       case 'k': case 'ArrowUp': by(-64); break;
-      case 'd': by(page / 2); break;
-      case 'u': by(-page / 2); break;
-      case ' ': by(e.shiftKey ? -page * 0.9 : page * 0.9); break;
-      case 'g': scroller.scrollTo({ top: 0 }); break;
       case 'G': scroller.scrollTo({ top: scroller.scrollHeight }); break;
-      case 't': toggleHeadings(); break;
+      case 'PageDown': by(page * 0.9); break;
+      case 'PageUp': by(-page * 0.9); break;
       case '/': openFind(); break;
+      case 'n': findNext(false); break;
+      case 'N': findNext(true); break;
+      case 'i': if (document.body.dataset.empty === undefined) post({ type: 'edit' }); break;
+      case '?': toggleKeys(); break;
+      case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8': case '9':
+        if (recentBox.hidden && document.body.dataset.empty === undefined) return;
+        openRecent(+e.key - 1);
+        break;
       default: return;
     }
     e.preventDefault();
   }
 
   function onClick(e) {
+    if (e.target.closest('#b-open')) { post({ type: 'openDialog' }); return; }
     const a = e.target.closest('a');
     if (!a) {
       if (!heads.hidden && !e.target.closest('#heads, #b-heads')) toggleHeadings(false);
+      if (!recentBox.hidden && !e.target.closest('#recent, #b-recent')) toggleRecent(false);
+      if (!keysBox.hidden && !e.target.closest('#keys')) toggleKeys(false);
       return;
     }
     e.preventDefault();
+    if (a.dataset.path) { post({ type: 'openPath', path: a.dataset.path }); return; }
     const href = a.getAttribute('href') || '';
     if (href.startsWith('#')) {
       jump(decodeURIComponent(href.slice(1)));
@@ -284,6 +470,11 @@
     scroller = $('#scroller');
     doc = $('#doc');
     heads = $('#heads');
+    recentBox = $('#recent');
+    keysBox = $('#keys');
+    keysList = $('#keys-list');
+    buildKeyHelp();
+    recentList = $('#recent-list');
     headsList = $('#heads-list');
     findBox = $('.find');
     findInput = $('#find');
@@ -294,6 +485,7 @@
     document.addEventListener('click', onClick);
     findInput.addEventListener('input', () => findNext(false));
     $('#b-heads').addEventListener('click', () => toggleHeadings());
+    $('#b-recent').addEventListener('click', () => toggleRecent());
     $('#b-edit').addEventListener('click', () => post({ type: 'edit' }));
     $('#b-expand').addEventListener('click', () => post({ type: 'expand' }));
     $('#b-close').addEventListener('click', () => post({ type: 'close' }));
@@ -308,5 +500,8 @@
     focus() { (findBox && !findBox.hidden ? findInput : scroller)?.focus(); },
     find: openFind,
     toggleHeadings: () => toggleHeadings(),
+    toggleRecent: () => toggleRecent(),
+    recent: setRecent,
+    home,
   };
 })();
