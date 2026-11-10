@@ -61,6 +61,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 codesign --force --deep --sign - "$APP"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 echo "built $APP ($VERSION)"
 
 if [[ "${1:-}" == "--install" ]]; then
@@ -71,6 +72,8 @@ if [[ "${1:-}" == "--install" ]]; then
   osascript -e 'tell application id "com.andples.peek" to quit' >/dev/null 2>&1 || true
   rm -rf "$DEST/Peek.app"
   cp -R "$APP" "$DEST/"
-  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST/Peek.app" || true
+  # so `open -a Peek` and Finder use the installed copy, not this build folder's
+  "$LSREGISTER" -u "$PWD/$APP" >/dev/null 2>&1 || true
+  "$LSREGISTER" -f "$DEST/Peek.app" || true
   echo "installed $DEST/Peek.app"
 fi
