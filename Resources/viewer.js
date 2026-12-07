@@ -24,6 +24,8 @@
       return '';
     },
   });
+  // Only link bare URLs that start with http(s):// or www., so file names like install.sh stay text.
+  md.linkify.set({ fuzzyLink: false });
 
   // GitHub-style heading ids ("C++" -> "c", repeats get -1, -2), so links written for GitHub work.
   const slug = (t) => t.toLowerCase().trim().replace(/[^\p{L}\p{N}\p{M} _-]/gu, '').replace(/ /g, '-');
