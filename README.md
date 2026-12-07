@@ -1,73 +1,82 @@
 # Peek
 
-A Markdown viewer for macOS that pops up over whatever you're doing, like Arc's peek,
-and expands into a normal window when you want to stay.
+A minimal MacOS Markdown viewer built to be clean, quick and customisable.
 
-- **Peek** (default): a rounded popup in the middle of the screen, the rest dimmed.
-  `esc` or a click outside closes it and hands focus back to the app you were in.
-- **Full window**: `⌘↩` grows the peek into a normal window (Dock, Cmd-Tab, full screen).
-  `⌘↩` again goes back to the peek.
-- Follows [utheme](../utheme) live (its client protocol), else GitHub-style light/dark.
-- Reloads when the file is saved, keeping your place.
-- Opens Markdown files by default: it claims `.md` on first launch (once; pick another app in
-  Finder's Get Info and it stays that way). Peek ▸ Make Peek the Default sets it again.
-  Zed still shows the raw text.
-- Links: `#sections` jump, other `.md` files open in Peek, web links open in your browser.
-  Images next to the file show up. Raw HTML renders, but scripts in documents never run.
+- Opens as a popup over your current app, or as a normal window 
+- Vim inspired hotkeys for scrolling, search and navigation
+- Reloads immediately when the file changes
+- Links to other Markdown files open in Peek
+- Maths with KaTeX, and diagrams with Mermaid as an optional extra
+
+## Install
+
+Requires macOS and Swift.
+
+```sh
+./scripts/build-app.sh --install   # builds Peek.app into /Applications
+open -a Peek notes.md
+```
+
+Mermaid diagrams are left out by default because they add about 5.5 MB. To include them, add
+`--with-diagrams` to the build command.
+
+Peek sets itself as the default app for `.md` files the first time it runs.
 
 ## Keys
 
-Vim-style, matching the leader keys of the Zed config (space is the leader). Scrolling glides:
-tap `j`/`k` for a step, hold for a smooth scroll; jumps like `ctrl-d` and `gg` ease into place.
+Space is the leader key.
 
-| Key | Does |
+| Key | Action |
 |---|---|
-| `esc` `q` | close (or the open list / find box first) |
-| `j` `k`, `ctrl-d` `ctrl-u`, `ctrl-f` `ctrl-b`, `gg` `G` | scroll |
-| `/` | find; Enter, then `n` / `N` for next / previous |
-| `i` or `⌘E` | edit in Zed (closes the peek) |
-| `space o` `space f` | recent files; `1`–`9` opens one |
-| `space e` | headings |
-| `space p` or `⌘↩` | full window ⇄ peek |
-| `space ?` | the keys |
-| `⌘+` `⌘-` `⌘0` | zoom |
+| `esc` / `q` | close |
+| `j` `k` `ctrl-d` `ctrl-u` `gg` `G` | scroll |
+| `/` followed by `n` `N` | search |
+| `i` / `⌘E` | open in your editor |
+| `space o` | recent files |
+| `space e` | document headings (a sidebar in the window) |
+| `ctrl-o` `ctrl-i` or `⌘[` `⌘]` | back and forward |
+| `⌘↩` / `space p` | switch between popup and window |
+| `⌘+` `⌘-` `⌘0`, ⌘-scroll or pinch | zoom |
+| `⌘,` | reading settings (font, size, width) |
+| `⌘P` | print |
+| `space ?` | all keys |
 
-Opened without a file (Finder, Spotlight, the Dock), Peek shows the recent files.
+Every key can be changed in the `[keys]` section of the config.
 
-## Use
+## Config
 
-```sh
-./scripts/build-app.sh --install   # builds build/Peek.app and copies it to /Applications
-open -a Peek notes.md              # or the `peek` command from the dotfiles
-```
-
-Development: `swift run Peek [--full] file.md`. `PEEK_SNAPSHOT=/tmp/p.png` saves a picture
-of the page after each render (`PEEK_SNAPSHOT_JS='Peek.toggleHeadings()'` runs JS first),
-which is how the look is checked without screen-recording access.
-
-## Settings
-
-`~/.config/peek/config.toml` (optional):
+The app's config can be found at `~/.config/peek/config.toml`,
+with the following settings:
 
 ```toml
-theme = "utheme"        # or "system"
-editor = "dev.zed.Zed"  # bundle id of the app ⌘E opens
+theme = "system"        # or "utheme" see below:
+open_in = "popup"       # or "window" to open files in the full window
+sidebar = true          # headings sidebar in the window
+editor = "dev.zed.Zed"  # bundle id of your editor
 scroll = "smooth"       # or "instant"
+zoom = 1.0              # 0.5 to 3
+font = "sans"           # "serif", "mono" or "rounded"
+size = 15               # 12 to 24
+width = "normal"        # "narrow" or "wide"
+padding = "normal"      # "compact" or "roomy"
+spacing = "normal"      # "tight" or "airy"
+math = true             # maths with KaTeX
+diagrams = true         # diagrams with Mermaid, if built --with-diagrams
 ```
 
-## How it's built
+Peek creates the file the first time it runs, saves changes you make in the app to it, and picks up edits you make by hand straight away.
 
-Swift/AppKit (`Sources/Peek`), one `WKWebView` that moves between a borderless panel (peek)
-and a normal window (full). The page (`Resources/viewer.*`) renders with markdown-it and
-highlight.js, bundled under `Resources/vendor` so it works offline. `peek://app/…` serves the
-viewer, `peek://local/<path>` serves files next to the document.
+## Development
 
-The icon is `Icon/Peek.icon` (Icon Composer layers); `scripts/build-icon.sh` compiles it into
-the committed `Icon/Assets.car` and `Icon/Peek.icns`, so building the app doesn't need Xcode.
+```sh
+swift run Peek file.md
+```
 
-Design: the Peek design canvas (Claude artifact).
+Peek is Swift/AppKit around a single `WKWebView`. Pages are rendered with markdown-it and
+highlight.js, which are bundled in `Resources/vendor`.
 
-## Next
+## License
 
-- Phase 2: full window with a headings sidebar, back/forward, tabs.
-- Phase 3: `peek --full`, a utheme integration file.
+MIT
+
+*The theme can be customised with [utheme](https://github.com/andples/utheme).*

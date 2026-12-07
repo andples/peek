@@ -1,3 +1,9 @@
 Bundled libraries (Resources/vendor):
 - markdown-it 14.1.0, MIT license
 - highlight.js 11.9.0, BSD-3-Clause license
+- KaTeX 0.19.1 (katex/: script, styles and its woff2 fonts, as shipped in the npm
+  package), MIT license
+- Mermaid 12.4.1 (mermaid/mermaid.min.js), MIT license. The bundle includes other
+  open-source libraries under their own licences, among them DOMPurify 3.4.12
+  (Apache-2.0 or MPL-2.0; its notice is in the bundle), d3 (ISC), dagre-d3-es (MIT)
+  and cytoscape (MIT).

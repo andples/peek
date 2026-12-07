@@ -1,0 +1,8 @@
+/* The maths module (modules/math.js): display maths keeps to the text column. */
+.math-display { display: block; margin: 0 0 calc(.9em * var(--gap)); overflow-x: auto; overflow-y: hidden; }
+.math-display > .katex-display { margin: .2em 0; }
+span.math-display > .katex-display { margin: .9em 0; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+@media print {
+  .math-display, .katex-display { overflow: visible; break-inside: avoid; page-break-inside: avoid; }
+}

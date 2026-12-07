@@ -120,38 +120,6 @@ final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
-/// Peek's own settings: `~/.config/peek/config.toml`, read once at launch.
-///   theme = "utheme"   follow utheme live (default)
-///   theme = "system"   GitHub-style light/dark following macOS
-///   editor = "dev.zed.Zed"   bundle id of the app Cmd-E opens
-///   scroll = "instant"       jump instead of gliding on vim keys (default "smooth")
-struct Config {
-    var theme = "utheme"
-    var editor = "dev.zed.Zed"
-    var smoothScroll = true
-
-    static func load() -> Config {
-        var c = Config()
-        let env = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"]
-        let base = (env?.isEmpty == false) ? URL(fileURLWithPath: env!)
-            : FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config")
-        guard let text = try? String(contentsOf: base.appendingPathComponent("peek/config.toml"), encoding: .utf8)
-        else { return c }
-        for line in text.split(whereSeparator: \.isNewline) {
-            let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-            guard parts.count == 2, !parts[0].hasPrefix("#") else { continue }
-            let value = parts[1].trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
-            switch parts[0] {
-            case "theme": c.theme = value
-            case "editor": c.editor = value
-            case "scroll": c.smoothScroll = value != "instant"
-            default: break
-            }
-        }
-        return c
-    }
-}
-
 extension NSColor {
     convenience init?(hex: String) {
         var s = hex.trimmingCharacters(in: .whitespaces)

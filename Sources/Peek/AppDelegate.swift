@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         peek = PeekController()
         NSApp.mainMenu = MainMenu.build(peek)
+        MainMenu.applyKeys(peek.keyMap)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -20,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let file {
             openedFile = true
-            peek.open(file, full: full)
+            peek.open(file, full: full ? true : nil)
         }
         // Launched with nothing to show: the recent files (open events can arrive just after launch).
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
@@ -32,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.last else { return }
         openedFile = true
-        peek.open(url, full: false)
+        peek.open(url)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

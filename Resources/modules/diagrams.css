@@ -1,0 +1,16 @@
+/* The diagrams module (modules/diagrams.js). */
+.diagram { margin: 0 0 calc(.9em * var(--gap)); }
+.diagram svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.diagram .for-print { display: none; }
+.diagram-error { border: 1px solid var(--line); border-left: 3px solid var(--kw); border-radius: 10px; overflow: hidden; }
+.diagram-error .msg {
+  padding: 8px 14px; font-family: var(--mono); font-size: .8em; white-space: pre-wrap; color: var(--kw);
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.diagram-error pre { margin: 0; border: 0; border-radius: 0; }
+/* Print shows the light copy (modules/diagrams.js, forPrint) in place of the on-screen one. */
+@media print {
+  .diagram { break-inside: avoid; page-break-inside: avoid; }
+  .diagram:has(> .for-print) > :not(.for-print) { display: none; }
+  .diagram > .for-print { display: block; }
+}

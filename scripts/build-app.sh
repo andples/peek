@@ -3,7 +3,16 @@
 #   ./scripts/build-app.sh            release build
 #   CONFIG=debug ./scripts/build-app.sh
 #   ./scripts/build-app.sh --install  also copy to /Applications (or ~/Applications)
+#   ./scripts/build-app.sh --with-diagrams  include Mermaid diagrams (adds about 5.5 MB)
 set -euo pipefail
+INSTALL=0 DIAGRAMS=0
+for arg in "$@"; do
+  case $arg in
+    --install) INSTALL=1 ;;
+    --with-diagrams) DIAGRAMS=1 ;;
+    *) echo "unknown option: $arg" >&2; exit 1 ;;
+  esac
+done
 cd "$(dirname "$0")/.."
 CONFIG=${CONFIG:-release}
 VERSION=$(sed -n 's/.*static let version = "\(.*\)"/\1/p' Sources/Peek/main.swift)
@@ -16,6 +25,11 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/Peek" "$APP/Contents/MacOS/Peek"
 cp -R Resources/. "$APP/Contents/Resources/"
+if [[ $DIAGRAMS == 0 ]]; then
+  # Diagrams are an optional module: leave out its files and its one <script> line.
+  rm -rf "$APP/Contents/Resources/modules/diagrams."* "$APP/Contents/Resources/vendor/mermaid"
+  sed -i '' '/modules\/diagrams\.js/d' "$APP/Contents/Resources/viewer.html"
+fi
 cp Icon/Assets.car Icon/Peek.icns "$APP/Contents/Resources/"   # from scripts/build-icon.sh
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -65,9 +79,9 @@ PLIST
 
 codesign --force --deep --sign - "$APP"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-echo "built $APP ($VERSION)"
+echo "built $APP ($VERSION$([[ $DIAGRAMS == 1 ]] && echo ", with diagrams"))"
 
-if [[ "${1:-}" == "--install" ]]; then
+if [[ $INSTALL == 1 ]]; then
   DEST=/Applications
   [[ -w $DEST ]] || DEST="$HOME/Applications"
   mkdir -p "$DEST"
